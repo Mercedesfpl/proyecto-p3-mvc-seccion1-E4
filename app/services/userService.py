@@ -306,41 +306,39 @@ class UserService:
 
     @staticmethod
     def update_perfil(user_id, data):
-
         usuario = UserRepository.get_by_id(user_id)
 
         if not usuario:
             raise ResourceNotFound("Usuario no encontrado")
 
-        # validar credenciales
         if "nombre" in data:
             nuevo_nombre = data["nombre"].strip()
             if not nuevo_nombre:
-                raise ResourceNotFound("Nombre", "El nombre no puede estar vacio")
+                raise ResourceNotValid("nombre", "El nombre no puede estar vacio")
             usuario.nombre = nuevo_nombre
 
         if "email" in data:
             nuevo_email = data["email"].strip()
             if not nuevo_email:
-                raise ResourceNotFound("Email", "El email no puede estar vacio")
-            # verificar formato
+                raise ResourceNotValid("email", "El email no puede estar vacio")
+
             import re
 
             if not re.match(
                 r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", nuevo_email
             ):
-                raise ResourceNotValid("Email", "Formato de email invalido")
-            # verificar si no está en uso con otro usuario
+                raise ResourceNotValid("email", "Formato de email invalido")
+
             otro_usuario = UserRepository.get_by_email(nuevo_email)
             if otro_usuario and otro_usuario.id != user_id:
                 raise ResourceNotValid(
-                    "Email", "El correo está registrado por otro usuario"
+                    "email", "El correo esta registrado por otro usuario"
                 )
             usuario.email = nuevo_email
 
-            UserRepository.update(usuario)
+        UserRepository.update(usuario)
 
-            return UserService.get_perfil(user_id)
+        return UserService.get_perfil(user_id)
 
     @staticmethod
     def cambiar_contrasenia(user_id, contrasenia_actual, nueva_contrasenia):

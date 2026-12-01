@@ -3,13 +3,13 @@ from sqlalchemy import func, and_
 from ..extensions import db
 from ..models import Deteccion, RutaParada, Parada, Bus
 
-# se debe de tener 60 minutos esta asi para ñas pruebas
-# se debe acomodar segun la esstructura repository factory etc
+# se debe de tener 60 minutos esta asi para las pruebas
+# se debe acomodar segun la estructura repository factory etc
 MAX_MINUTOS_DESDE_ULTIMA_DETECCION = 300  # > 1h se descarta
 
 
 def calcular_etas(id_ruta: int, id_parada_usuario: int):
-    # 1. Validar que la parada pertenece a la ruta
+    # 1 validar que la parada pertenece a la ruta
     rp_usuario = RutaParada.query.filter_by(
         id_ruta=id_ruta, id_parada=id_parada_usuario
     ).first()
@@ -18,7 +18,7 @@ def calcular_etas(id_ruta: int, id_parada_usuario: int):
 
     orden_usuario = rp_usuario.orden_parada
 
-    # 2. Buses activos en esa ruta
+    # 2 buses activos en esa ruta
     ids_buses = [
         b.id_vehiculo
         for b in Bus.query.filter_by(id_ruta=id_ruta, status="activa").all()
@@ -26,7 +26,7 @@ def calcular_etas(id_ruta: int, id_parada_usuario: int):
     if not ids_buses:
         return _respuesta(id_ruta, id_parada_usuario, rp_usuario, [])
 
-    # 3. Última detección por bus
+    # 3 ultima deteccion por bus
     subq = (
         db.session.query(
             Deteccion.id_vehiculo.label("id_vehiculo"),
@@ -48,7 +48,7 @@ def calcular_etas(id_ruta: int, id_parada_usuario: int):
         .all()
     )
 
-    # 4. Pre-cargar ruta_paradas
+    # 4 pre cargar ruta_paradas
     ruta_paradas = {
         rp.id_parada: rp for rp in RutaParada.query.filter_by(id_ruta=id_ruta).all()
     }
@@ -58,11 +58,12 @@ def calcular_etas(id_ruta: int, id_parada_usuario: int):
 
     for det in ultimas_detecciones:
         print("detecciones", det.fecha_hora, "-----", det.id_deteccion)
-        # Filtro de frescura (> 1h se descarta)
+
+        # filtro de frescura
         minutos_desde = (ahora - det.fecha_hora).total_seconds() / 60
         print(minutos_desde)
         if minutos_desde > MAX_MINUTOS_DESDE_ULTIMA_DETECCION:
-            print("Minutos desde es mayor q uew max_minutos")
+            print("Minutos desde es mayor que max_minutos")
             continue
 
         rp_bus = ruta_paradas.get(det.id_parada)
@@ -77,13 +78,30 @@ def calcular_etas(id_ruta: int, id_parada_usuario: int):
         if orden_bus > orden_usuario:
             continue
 
-        # ETA = suma de tiempos entre paradas desde orden_bus+1 hasta orden_usuario
+        # eta = suma de tiempos entre paradas desde orden_bus+1 hasta orden_usuario
         eta_min = sum(
             rp.tiempo_estimado_min
             for rp in paradas_ordenadas
             if orden_bus < rp.orden_parada <= orden_usuario
         )
-        print(eta_min, "<---etsa")
+        print(eta_min, "<---eta")
+
+        # NUEVO: proxima parada del bus (la siguiente en el orden)
+        proxima_rp = next(
+            (rp for rp in paradas_ordenadas if rp.orden_parada > orden_bus),
+            None,
+        )
+
+        # NUEVO: buscar la penultima deteccion del mismo bus
+        penultima = (
+            Deteccion.query
+            .filter(
+                Deteccion.id_vehiculo == det.id_vehiculo,
+                Deteccion.fecha_hora < det.fecha_hora,
+            )
+            .order_by(Deteccion.fecha_hora.desc())
+            .first()
+        )
 
         proximos.append(
             {
@@ -94,6 +112,19 @@ def calcular_etas(id_ruta: int, id_parada_usuario: int):
                 "ultima_parada_nombre": det.parada.nombre if det.parada else None,
                 "ultima_deteccion": det.fecha_hora.isoformat(),
                 "minutos_desde_ultima_deteccion": round(minutos_desde, 1),
+                # NUEVOS CAMPOS
+                "penultima_parada": penultima.id_parada if penultima else None,
+                "penultima_parada_nombre": (
+                    penultima.parada.nombre
+                    if penultima and penultima.parada
+                    else None
+                ),
+                "proxima_parada": proxima_rp.id_parada if proxima_rp else None,
+                "proxima_parada_nombre": (
+                    proxima_rp.parada.nombre
+                    if proxima_rp and proxima_rp.parada
+                    else None
+                ),
             }
         )
 

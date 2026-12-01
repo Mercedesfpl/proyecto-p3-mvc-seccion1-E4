@@ -14,9 +14,35 @@ document.addEventListener("DOMContentLoaded", function () {
 
   let toastTimeout = null;
 
+  // ========== HELPERS DE AUTH / HEADERS ==========
+  function obtenerHeadersJson(incluirCsrf = true) {
+    const token = localStorage.getItem("access_token");
+    const csrfToken =
+      incluirCsrf && typeof window.getCookie === "function"
+        ? window.getCookie("csrf_access_token")
+        : null;
+
+    return {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(csrfToken ? { "X-CSRF-TOKEN": csrfToken } : {})
+    };
+  }
+
+  async function leerRespuestaSegura(response) {
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      return await response.json();
+    }
+    const texto = await response.text();
+    return { message: texto || `Error HTTP ${response.status}` };
+  }
+
   // ========== NOTIFICACIONES TOAST ==========
   function mostrarToast(mensaje, tipo = "info") {
-    const toast = document.getElementById("toastNotification") || document.getElementById("toastMessage");
+    const toast =
+      document.getElementById("toastNotification") ||
+      document.getElementById("toastMessage");
     if (!toast) return;
 
     if (toastTimeout) clearTimeout(toastTimeout);
@@ -62,7 +88,8 @@ document.addEventListener("DOMContentLoaded", function () {
   if (btnCambiar && seccionCambio) {
     btnCambiar.addEventListener("click", function () {
       const estaOculto =
-        seccionCambio.style.display === "none" || seccionCambio.style.display === "";
+        seccionCambio.style.display === "none" ||
+        seccionCambio.style.display === "";
 
       if (estaOculto) {
         seccionCambio.style.display = "block";
@@ -97,9 +124,9 @@ document.addEventListener("DOMContentLoaded", function () {
         credentials: "include"
       });
 
-      const data = await response.json();
+      const data = await leerRespuestaSegura(response);
 
-      if (response.ok && (data.success || data.data)) {
+      if (response.ok && (data.success || data.data || data.nombre || data.email)) {
         const usuario = data.data || data;
 
         const inputNombre = document.getElementById("nombre");
@@ -115,13 +142,17 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         const rolSelect = document.getElementById("rol");
-        if (rolSelect) rolSelect.value = usuario.rol || "usuario";
+        if (rolSelect && usuario.rol) rolSelect.value = usuario.rol;
 
         if (avatarNombre) avatarNombre.textContent = usuario.nombre || "Usuario";
         if (avatarEmail) avatarEmail.textContent = usuario.email || "";
         actualizarBadgeRol(usuario.rol);
       } else {
-        mostrarToast("Error al cargar perfil: " + (data.message || data.error || "Error desconocido"), "error");
+        mostrarToast(
+          "Error al cargar perfil: " +
+            (data.message || data.error || "Error desconocido"),
+          "error"
+        );
       }
     } catch (error) {
       console.error("Error al cargar perfil:", error);
@@ -139,8 +170,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
       const nombre = inputNombre ? inputNombre.value.trim() : "";
       const email = inputEmail ? inputEmail.value.trim() : "";
-      const nombreOriginal = inputNombre ? inputNombre.defaultValue : "";
-      const emailOriginal = inputEmail ? inputEmail.defaultValue : "";
+      const nombreOriginal = inputNombre ? inputNombre.defaultValue.trim() : "";
+      const emailOriginal = inputEmail ? inputEmail.defaultValue.trim() : "";
 
       const formData = {};
       if (nombre !== nombreOriginal && nombre) formData.nombre = nombre;
@@ -160,37 +191,40 @@ document.addEventListener("DOMContentLoaded", function () {
       }
 
       try {
-        const token = localStorage.getItem("access_token");
-        const headers = {
-          "Content-Type": "application/json",
-          ...(token && { Authorization: `Bearer ${token}` })
-        };
-
         const response = await fetch("/api/perfil", {
           method: "PUT",
-          headers: headers,
+          headers: obtenerHeadersJson(true),
           credentials: "include",
           body: JSON.stringify(formData)
         });
 
-        const data = await response.json();
+        const data = await leerRespuestaSegura(response);
 
         if (response.ok) {
           mostrarToast("Perfil actualizado correctamente", "success");
 
           if (formData.nombre) {
-            if (inputNombre) inputNombre.defaultValue = formData.nombre;
+            if (inputNombre) {
+              inputNombre.value = formData.nombre;
+              inputNombre.defaultValue = formData.nombre;
+            }
             if (avatarNombre) avatarNombre.textContent = formData.nombre;
             const navUser = document.querySelector(".user-name");
             if (navUser) navUser.textContent = formData.nombre;
           }
 
           if (formData.email) {
-            if (inputEmail) inputEmail.defaultValue = formData.email;
+            if (inputEmail) {
+              inputEmail.value = formData.email;
+              inputEmail.defaultValue = formData.email;
+            }
             if (avatarEmail) avatarEmail.textContent = formData.email;
           }
         } else {
-          mostrarToast(data.message || data.error || "Error al actualizar perfil", "error");
+          mostrarToast(
+            data.message || data.error || "Error al actualizar perfil",
+            "error"
+          );
         }
       } catch (error) {
         console.error("Error al actualizar perfil:", error);
@@ -204,9 +238,13 @@ document.addEventListener("DOMContentLoaded", function () {
     cambioForm.addEventListener("submit", async function (e) {
       e.preventDefault();
 
-      const currentPassword = document.getElementById("currentPassword")?.value.trim();
+      const currentPassword = document
+        .getElementById("currentPassword")
+        ?.value.trim();
       const newPassword = document.getElementById("newPassword")?.value.trim();
-      const confirmPassword = document.getElementById("confirmPassword")?.value.trim();
+      const confirmPassword = document
+        .getElementById("confirmPassword")
+        ?.value.trim();
 
       if (!currentPassword || !newPassword || !confirmPassword) {
         mostrarToast("Todos los campos son obligatorios", "error");
@@ -224,15 +262,9 @@ document.addEventListener("DOMContentLoaded", function () {
       }
 
       try {
-        const token = localStorage.getItem("access_token");
-        const headers = {
-          "Content-Type": "application/json",
-          ...(token && { Authorization: `Bearer ${token}` })
-        };
-
         const response = await fetch("/api/cambiar-contrasena", {
           method: "POST",
-          headers: headers,
+          headers: obtenerHeadersJson(true),
           credentials: "include",
           body: JSON.stringify({
             contrasenia_actual: currentPassword,
@@ -240,7 +272,7 @@ document.addEventListener("DOMContentLoaded", function () {
           })
         });
 
-        const data = await response.json();
+        const data = await leerRespuestaSegura(response);
 
         if (response.ok) {
           mostrarToast("Contraseña actualizada correctamente", "success");
@@ -250,7 +282,10 @@ document.addEventListener("DOMContentLoaded", function () {
             btnCambiar.innerHTML = `<i class="fas fa-key"></i> Cambiar contraseña`;
           }
         } else {
-          mostrarToast(data.message || data.error || "Error al cambiar contraseña", "error");
+          mostrarToast(
+            data.message || data.error || "Error al cambiar contraseña",
+            "error"
+          );
         }
       } catch (error) {
         console.error("Error al cambiar contraseña:", error);
