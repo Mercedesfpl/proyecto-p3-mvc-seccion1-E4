@@ -203,7 +203,8 @@ async function cargarSelectsModal() {
     const dataLineas = await respLineas.json();
     const selectLinea = document.getElementById("id_linea");
     if (selectLinea) {
-      selectLinea.innerHTML = '<option value="">Seleccione una linea...</option>';
+      selectLinea.innerHTML =
+        '<option value="">Seleccione una linea...</option>';
       (dataLineas.data || []).forEach((linea) => {
         const opt = document.createElement("option");
         opt.value = linea.id;
@@ -213,7 +214,7 @@ async function cargarSelectsModal() {
     }
 
     // Rutas
-    const respRutas = await fetch("/admin/rutas/api", {
+    const respRutas = await fetch("/admin/rutas/get", {
       credentials: "include",
     });
     const dataRutas = await respRutas.json();
@@ -323,14 +324,14 @@ async function guardarNuevaUnidad(e) {
     if (response.ok && result.success) {
       mostrarNotificacion(
         editandoIdUnidad ? "Unidad actualizada" : "Unidad creada exitosamente",
-        "success"
+        "success",
       );
       cerrarModalUnidad();
       cargarBuses();
     } else {
       mostrarNotificacion(
         result.message || result.error || "Error al guardar la unidad",
-        "danger"
+        "danger",
       );
     }
   } catch (error) {
@@ -424,9 +425,12 @@ async function verUnidad(id) {
 
     // Info
     document.getElementById("verUnidadPlaca").textContent = bus.placa || "-";
-    document.getElementById("verUnidadLinea").textContent = bus.linea_nombre || "Sin linea";
-    document.getElementById("verUnidadRuta").textContent = bus.ruta_nombre || "Sin ruta";
-    document.getElementById("verUnidadSecretario").textContent = bus.secretario_nombre || "Sin secretario";
+    document.getElementById("verUnidadLinea").textContent =
+      bus.linea_nombre || "Sin linea";
+    document.getElementById("verUnidadRuta").textContent =
+      bus.ruta_nombre || "Sin ruta";
+    document.getElementById("verUnidadSecretario").textContent =
+      bus.secretario_nombre || "Sin secretario";
 
     // ESP32
     if (bus.esp32_mac) {
@@ -437,7 +441,8 @@ async function verUnidad(id) {
         '<span class="badge-sin-esp32">Sin ESP32</span>';
     }
 
-    document.getElementById("verUnidadFirmware").textContent = bus.esp32_version || "-";
+    document.getElementById("verUnidadFirmware").textContent =
+      bus.esp32_version || "-";
 
     // Fecha
     let fecha = "No disponible";
@@ -585,7 +590,8 @@ document.addEventListener("DOMContentLoaded", function () {
       if (modal && modal.classList.contains("show")) cerrarModalUnidad();
 
       const modalVer = document.getElementById("modalVerUnidad");
-      if (modalVer && modalVer.classList.contains("show")) cerrarModalVerUnidad();
+      if (modalVer && modalVer.classList.contains("show"))
+        cerrarModalVerUnidad();
     }
   });
 
@@ -600,7 +606,7 @@ document.addEventListener("DOMContentLoaded", function () {
   document.getElementById("btnSiguiente")?.addEventListener("click", () => {
     const totalPaginas = Math.max(
       1,
-      Math.ceil(busesFiltrados.length / itemsPorPagina)
+      Math.ceil(busesFiltrados.length / itemsPorPagina),
     );
     if (paginaActual < totalPaginas) {
       paginaActual++;

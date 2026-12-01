@@ -90,6 +90,8 @@ class ParadaFactory:
         # linea_id = ParadaFactory._validar_linea_id(data.get("linea_id"))
         # orden = ParadaFactory._validar_orden(data.get("orden"))
         print("la ultoma", coordenadas_limpias)
+        id_ruta = data.get("id_ruta")
+        id_esp32 = data.get("id_esp32")
         parada = Parada(
             nombre=nombre,
             coordenadas=coordenadas_limpias,

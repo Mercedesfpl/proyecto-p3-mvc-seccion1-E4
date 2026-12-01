@@ -33,7 +33,7 @@ document.addEventListener("DOMContentLoaded", function () {
           fetch("/admin/lineas", { credentials: "include" }).then((r) =>
             r.json(),
           ),
-          fetch("/admin/rutas/api", { credentials: "include" }).then((r) =>
+          fetch("/admin/rutas/get", { credentials: "include" }).then((r) =>
             r.json(),
           ),
           fetch("/admin/paradas", { credentials: "include" }).then((r) =>
